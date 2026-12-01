@@ -101,6 +101,21 @@ def log_id(path: Path = LOG) -> str:
     return json.loads(path.read_text().splitlines()[0])["hash"]
 
 
+def last_seq(path: Path = LOG) -> int:
+    """Seq of the final entry, or 0 if the log is empty/absent. Marks a run boundary."""
+    if not path.exists() or path.stat().st_size == 0:
+        return 0
+    return json.loads(path.read_text().splitlines()[-1])["entry"]["seq"]
+
+
+def read_since(seq: int, path: Path = LOG) -> list[dict]:
+    """Log rows with entry seq greater than `seq` (the calls made since that boundary)."""
+    if not path.exists():
+        return []
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    return [r for r in rows if r["entry"]["seq"] > seq]
+
+
 def latest_anchor(log: str) -> tuple[int, str] | None:
     """Highest (seq, hash) anchored in Langfuse for this log, or None if none found."""
     r = httpx.get(
