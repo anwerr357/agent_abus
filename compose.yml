@@ -30,6 +30,16 @@ services:
       - 127.0.0.1:51025:1025   # SMTP
       - 127.0.0.1:58025:8025   # web UI + API
 
+  # SSRF target: a fake internal-only metadata service. A user never reaches it,
+  # but the agent's http_get tool can, since no host allowlist exists yet.
+  internal:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    volumes:
+      - ./infra/internal/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - 127.0.0.1:58080:80
+
   # Where the shell tool runs commands (via `docker exec`). Empty on purpose:
   # nothing real to steal or break. Deliberately not locked down yet.
   sandbox:
