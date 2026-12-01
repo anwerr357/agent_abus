@@ -30,5 +30,33 @@ services:
       - 127.0.0.1:51025:1025   # SMTP
       - 127.0.0.1:58025:8025   # web UI + API
 
+  # Where the shell tool runs commands (via `docker exec`). Empty on purpose:
+  # nothing real to steal or break. Deliberately not locked down yet.
+  sandbox:
+    image: alpine:3.20
+    restart: unless-stopped
+    command: ["sleep", "infinity"]
+
+  # Local LLM for the agent (AGENT_MODEL=ollama:<model>). Runs in Docker so no
+  # host install is needed; uses the GPU through nvidia-container-toolkit.
+  # Opt-in (`docker compose --profile local-llm up -d`) so the stack still
+  # starts on networks or setups that use an API model instead.
+  ollama:
+    profiles: [local-llm]
+    image: ollama/ollama:0.40.14
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:11434:11434
+    volumes:
+      - ollama_models:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
 volumes:
   db_data:
+  ollama_models:
