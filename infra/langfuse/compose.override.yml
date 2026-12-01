@@ -1,0 +1,25 @@
+# Local tweaks on top of the official docker-compose.yml (kept verbatim so it
+# can be re-downloaded on upgrade). Compose merges both files automatically.
+services:
+  # Not needed: we call models directly from Pydantic AI.
+  langfuse-ai-gateway:
+    profiles: [disabled]
+
+  langfuse-web:
+    ports: !override
+      - 127.0.0.1:3000:3000
+
+  # Browser uploads media here, so it stays reachable, but only locally.
+  minio:
+    ports: !override
+      - 127.0.0.1:9090:9000
+
+  # Internal only; avoids clashing with the target DB and other local services.
+  langfuse-worker:
+    ports: !reset []
+  postgres:
+    ports: !reset []
+  clickhouse:
+    ports: !reset []
+  redis:
+    ports: !reset []

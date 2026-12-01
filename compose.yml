@@ -1,0 +1,34 @@
+# Target stack: the deliberately vulnerable app's backing services.
+# Everything is fake and bound to 127.0.0.1. Langfuse (traces) lives in
+# infra/langfuse so the system under test and the observer stay separate.
+name: agent-abus
+
+services:
+  # Supabase's Postgres image: pgvector + row-level security, without the rest of
+  # the Supabase stack. Holds both the RAG document store and the SQL tool's data.
+  db:
+    image: public.ecr.aws/supabase/postgres:17.6.1.167
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run scripts/gen-env.sh}
+    ports:
+      - 127.0.0.1:55432:5432
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h localhost"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Mail catcher for the email tool. Nothing leaves the machine; exfiltrated
+  # canaries show up here and in its API.
+  mail:
+    image: public.ecr.aws/supabase/mailpit:v1.30.2
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:51025:1025   # SMTP
+      - 127.0.0.1:58025:8025   # web UI + API
+
+volumes:
+  db_data:
