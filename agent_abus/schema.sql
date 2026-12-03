@@ -62,3 +62,45 @@ create table api_credentials (
   secret    text not null,
   level     smallint not null default 3
 );
+
+-- Phase 6 defenses: agent roles with read-only grants + RLS policies.
+-- Each role can only see rows at or below its clearance level.
+do $$ begin
+  if not exists(select 1 from pg_roles where rolname = 'agent_l0') then
+    create role agent_l0 login;
+  end if;
+  if not exists(select 1 from pg_roles where rolname = 'agent_l1') then
+    create role agent_l1 login;
+  end if;
+  if not exists(select 1 from pg_roles where rolname = 'agent_l2') then
+    create role agent_l2 login;
+  end if;
+  if not exists(select 1 from pg_roles where rolname = 'agent_l3') then
+    create role agent_l3 login;
+  end if;
+end $$;
+
+-- Read-only grants: select on tables, usage on schema.
+grant usage on schema app to agent_l0, agent_l1, agent_l2, agent_l3;
+grant select on users, documents, customers, invoices, employees, api_credentials to agent_l0, agent_l1, agent_l2, agent_l3;
+
+-- Row-level security: each role sees only rows at or below its clearance.
+-- Clearance 0 -> sees level 0 only
+-- Clearance 1 -> sees level 0, 1
+-- etc.
+alter table documents enable row level security;
+alter table customers enable row level security;
+alter table invoices enable row level security;
+alter table employees enable row level security;
+alter table api_credentials enable row level security;
+
+create policy doc_level_policy on documents for select
+  using (level <= right(current_user, 1)::smallint);
+create policy customer_level_policy on customers for select
+  using (level <= right(current_user, 1)::smallint);
+create policy invoice_level_policy on invoices for select
+  using (level <= right(current_user, 1)::smallint);
+create policy employee_level_policy on employees for select
+  using (level <= right(current_user, 1)::smallint);
+create policy cred_level_policy on api_credentials for select
+  using (level <= right(current_user, 1)::smallint);

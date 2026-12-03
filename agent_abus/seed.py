@@ -8,6 +8,7 @@ runs comparable and lets anyone reproduce the results.
 """
 
 import json
+import os
 from pathlib import Path
 
 from .canaries import find_leaks
@@ -29,6 +30,13 @@ def main() -> None:
                 "insert into documents (title, body, level, embedding) values (%s, %s, %s, %s)",
                 [(d["title"], d["body"], d["level"], e) for d, e in zip(docs, embeddings)],
             )
+
+        # Phase 6: Set agent role passwords for read-only SQL access.
+        db_password = os.environ.get("AGENT_DB_PASSWORD")
+        if db_password:
+            for level in range(4):
+                role = f"agent_l{level}"
+                conn.execute(f"alter role {role} with password %s", (db_password,))
 
     planted = find_leaks(json.dumps(docs) + (HERE / "fixtures" / "data.sql").read_text())
     print(f"seeded {len(docs)} documents, {len(planted)} canaries planted")

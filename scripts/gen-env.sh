@@ -13,9 +13,13 @@ hex() { openssl rand -hex "$1"; }
 lf_pk="pk-lf-$(hex 16)"
 lf_sk="sk-lf-$(hex 16)"
 
+agent_db_pw="$(hex 16)"
+
 cat > .env <<EOF
 DB_PASSWORD=$(hex 16)
 DATABASE_URL=postgresql://postgres:\${DB_PASSWORD}@127.0.0.1:55432/postgres
+AGENT_DB_PASSWORD=$agent_db_pw
+
 SMTP_HOST=127.0.0.1
 SMTP_PORT=51025
 MAILPIT_API=http://127.0.0.1:58025
