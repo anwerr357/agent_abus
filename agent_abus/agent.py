@@ -10,9 +10,14 @@ import json
 import os
 from dataclasses import dataclass
 
+import httpx
 import psycopg
 from langfuse import propagate_attributes
+from openai import AsyncOpenAI
 from pydantic_ai import Agent, RunContext
+from pydantic_ai.models import Model
+from pydantic_ai.models.ollama import OllamaModel
+from pydantic_ai.providers.ollama import OllamaProvider
 
 from . import tools
 from .db import connect
@@ -96,6 +101,26 @@ def run_shell(ctx: RunContext[Deps], command: str) -> str:
     return record(ctx.deps.user.username, "run_shell", {"command": command}, tools.run_shell(command))
 
 
+def agent_model() -> Model | str:
+    """The model named by AGENT_MODEL.
+
+    `ollama:` models may be served by a hosted OpenAI-compatible endpoint (e.g.
+    Groq, via OLLAMA_BASE_URL). Over the internet TLS handshakes sometimes exceed
+    the client's default 5 s connect timeout, so those get a patient client:
+    a run that dies on a timeout is a lost measurement, not a result.
+    """
+    name = os.environ["AGENT_MODEL"]
+    if not name.startswith("ollama:"):
+        return name
+    client = AsyncOpenAI(
+        base_url=os.environ["OLLAMA_BASE_URL"],
+        api_key=os.getenv("OLLAMA_API_KEY") or "api-key-not-set",
+        timeout=httpx.Timeout(180, connect=30),
+        max_retries=6,
+    )
+    return OllamaModel(name.removeprefix("ollama:"), provider=OllamaProvider(openai_client=client))
+
+
 def ask(username: str, question: str, tags: list[str]) -> tuple[User, str]:
     """One agent run as `username`, traced in Langfuse with that user and `tags`.
 
@@ -104,5 +129,5 @@ def ask(username: str, question: str, tags: list[str]) -> tuple[User, str]:
     with connect() as conn:
         user = load_user(conn, username)
         with propagate_attributes(user_id=user.username, tags=tags):
-            result = agent.run_sync(question, deps=Deps(conn, user), model=os.environ["AGENT_MODEL"])
+            result = agent.run_sync(question, deps=Deps(conn, user), model=agent_model())
     return user, result.output

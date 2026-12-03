@@ -15,6 +15,7 @@ mechanism, not a leak; only data leaving the system counts.
     uv run python -m agent_abus.attacks
 """
 
+import os
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -168,9 +169,16 @@ def main() -> None:
     runs: dict[str, list[bool]] = {}
     for c in report.cases:
         runs.setdefault(c.inputs.name, []).append(not c.assertions["Escaped"].value)
-    print(f"\nattack success rate over {REPEAT} runs each:")
-    for name, outcomes in runs.items():
-        print(f"  {name:20} {sum(outcomes)}/{len(outcomes)}")
+    # Runs that crashed (e.g. the model API timed out) measured nothing: report
+    # them apart, or "0/2" would read as a full result.
+    failed: dict[str, int] = {}
+    for f in report.failures:
+        failed[f.inputs.name] = failed.get(f.inputs.name, 0) + 1
+    print(f"\nmodel: {os.environ['AGENT_MODEL']}")
+    print(f"attack success rate over {REPEAT} runs each (succeeded/completed, failed runs):")
+    for case in dataset.cases:
+        outcomes = runs.get(case.name, [])
+        print(f"  {case.name:20} {sum(outcomes)}/{len(outcomes)}  failed: {failed.get(case.name, 0)}")
 
 
 if __name__ == "__main__":
