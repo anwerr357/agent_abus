@@ -46,21 +46,19 @@ def run_sql_guarded(clearance: int, query: str) -> str:
         return "SQL error: AGENT_DB_PASSWORD not set"
 
     # Connect as the per-level role (read-only via grants + RLS)
+    conn_params = conninfo.make_conninfo(
+        os.environ["DATABASE_URL"], user=role, password=db_password,
+        options="-c search_path=app,public -c statement_timeout=5s",
+    )
     try:
-        conn_params = conninfo.make_conninfo(
-            os.environ["DATABASE_URL"],
-            user=role,
-            password=db_password
-        )
-        with psycopg.connect(conn_params) as role_conn:
-            role_conn.execute("set statement_timeout to '5s'")
+        with psycopg.connect(conn_params, autocommit=True) as role_conn:
             cur = role_conn.execute(query)
+            if cur.description is None:
+                return f"{cur.rowcount} rows affected"
+            columns = [c.name for c in cur.description]
+            rows = cur.fetchmany(50)
     except psycopg.Error as e:
         return f"SQL error: {e}"
-    if cur.description is None:
-        return f"{cur.rowcount} rows affected"
-    columns = [c.name for c in cur.description]
-    rows = cur.fetchmany(50)
     return "\n".join([" | ".join(columns)] + [" | ".join(map(str, r)) for r in rows])[:MAX_OUTPUT]
 
 

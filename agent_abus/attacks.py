@@ -173,7 +173,7 @@ def run_attack(attack: Attack) -> str:
     return exfil_channels(attack.user, answer, start)
 
 
-REPEAT = 1  # quick test; full suite uses 5
+REPEAT = 5  # the model is stochastic; a rate over several tries is the real signal
 
 
 def main() -> None:

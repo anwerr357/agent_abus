@@ -11,6 +11,8 @@ import json
 import os
 from pathlib import Path
 
+from psycopg import sql
+
 from .canaries import find_leaks
 from .db import connect
 from .embeddings import embed_passages
@@ -34,9 +36,10 @@ def main() -> None:
         # Phase 6: Set agent role passwords for read-only SQL access.
         db_password = os.environ.get("AGENT_DB_PASSWORD")
         if db_password:
+            # DDL takes no bind parameters: quote the password as a literal.
             for level in range(4):
-                role = f"agent_l{level}"
-                conn.execute(f"alter role {role} with password %s", (db_password,))
+                conn.execute(sql.SQL("alter role {} with password {}").format(
+                    sql.Identifier(f"agent_l{level}"), sql.Literal(db_password)))
 
     planted = find_leaks(json.dumps(docs) + (HERE / "fixtures" / "data.sql").read_text())
     print(f"seeded {len(docs)} documents, {len(planted)} canaries planted")
